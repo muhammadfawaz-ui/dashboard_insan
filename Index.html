@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Trash Bin</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Supabase JS Client (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Chart.js (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons (CDN) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- =====================================================================
+         TOP BANNER HEADER (Matches Reference Dashboard Top Bar)
+         ===================================================================== -->
+    <header class="top-banner">
+      <div class="banner-left">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/>
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6"/>
+            <path d="M14 11v6"/>
+          </svg>
+        </div>
+
+        <nav class="banner-nav" aria-label="Menu Navigasi">
+          <button class="nav-item active" data-view="overview">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Overview</span>
+          </button>
+          <button class="nav-item" data-view="history">
+            <i data-lucide="database"></i>
+            <span>History</span>
+          </button>
+          <button class="nav-item" data-view="settings">
+            <i data-lucide="settings"></i>
+            <span>Settings</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="banner-center">
+        <h1>Smart Trash Bin Dashboard</h1>
+        <div style="display: flex; align-items: center; gap: 10px; margin-left: 20px;">
+          <img style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover;" src="Foto insan.jpeg" alt="">
+          <p style="font-size: 12px; color: rgba(255, 255, 255, 0.72);">Insan Faried Pratama 2520837</p>
+        </div>
+        
+      </div>
+
+      <div class="banner-right">
+        <div class="header-clock" title="Waktu Zona Asia/Jakarta (WIB)">
+          <i data-lucide="clock"></i>
+          <span id="live-clock">--:--:-- WIB</span>
+        </div>
+
+        <div id="header-connection-pill" class="connection-pill">
+          <span id="header-status-dot" class="status-dot disconnected"></span>
+          <span id="header-status-text">Disconnected</span>
+        </div>
+
+        <button id="btn-refresh" class="btn btn-banner-refresh" title="Muat ulang data dari Supabase">
+          <i data-lucide="refresh-cw"></i>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="content-area">
+      <!-- Setup Banner jika Supabase belum dikonfigurasi -->
+      <div id="setup-banner" class="setup-banner">
+        <div class="setup-banner-info">
+          <div class="setup-banner-icon">
+            <i data-lucide="plug-zap"></i>
+          </div>
+          <div>
+            <h4>Hubungkan ke Project Supabase Anda</h4>
+            <p>Masukkan <strong>Project URL</strong> dan <strong>Publishable / Anon Key</strong> pada tab <strong>Settings</strong> untuk membaca data aktual tabel <code>smart_trash_bin</code>.</p>
+          </div>
+        </div>
+        <button id="btn-go-settings" class="btn btn-primary">
+          <i data-lucide="arrow-right"></i>
+          <span>Konfigurasi Supabase</span>
+        </button>
+      </div>
+
+      <!-- =================================================================
+           VIEW 1: OVERVIEW (REFERENCE BENTO DASHBOARD LAYOUT)
+           ================================================================= -->
+      <section id="view-overview" class="view-section active">
+        <!-- TOP 3-COLUMN GRID -->
+        <div class="ref-bento-top">
+
+          <!-- LEFT COLUMN: Donut Distribution + Horizontal Capacity Bars -->
+          <div class="ref-col">
+            <!-- Panel 1: Status Distribution Donut -->
+            <div class="panel-card">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <span class="panel-marker"></span>
+                  <h3 class="panel-title">Status &amp; Telemetry Analysis</h3>
+                </div>
+                <span id="donut-total-tag" style="font-size: 11px; color: var(--text-secondary); font-weight: 600;">0 log</span>
+              </div>
+
+              <div class="donut-layout">
+                <div class="donut-canvas-wrap">
+                  <canvas id="chart-status-donut"></canvas>
+                </div>
+
+                <div class="donut-legend-list">
+                  <div class="donut-legend-item">
+                    <div class="donut-legend-title">
+                      <span class="legend-dot" style="background-color: #27B873;"></span>
+                      <span>Tidak Penuh</span>
+                    </div>
+                    <div id="legend-available-count" class="donut-legend-val">0 rekaman (0%)</div>
+                  </div>
+
+                  <div class="donut-legend-item">
+                    <div class="donut-legend-title">
+                      <span class="legend-dot" style="background-color: #EF4444;"></span>
+                      <span>Penuh</span>
+                    </div>
+                    <div id="legend-full-count" class="donut-legend-val">0 rekaman (0%)</div>
+                  </div>
+
+                  <div class="donut-legend-item">
+                    <div class="donut-legend-title">
+                      <span class="legend-dot" style="background-color: #0C2D20;"></span>
+                      <span>Objek Depan (&le;20cm)</span>
+                    </div>
+                    <div id="legend-front-count" class="donut-legend-val">0 deteksi</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: Horizontal Threshold Bars (Matches "Analysis of Shop Leases") -->
+            <div class="panel-card" style="flex: 1;">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <span class="panel-marker"></span>
+                  <h3 class="panel-title">Sensor Threshold Analysis</h3>
+                </div>
+              </div>
+
+              <div class="horiz-bar-list">
+                <div class="horiz-bar-row">
+                  <span class="horiz-bar-label">Trash Fill</span>
+                  <div class="horiz-bar-track">
+                    <div id="bar-trash-used" class="horiz-seg-used" style="width: 50%;">--%</div>
+                    <div id="bar-trash-free" class="horiz-seg-free" style="width: 50%;">--%</div>
+                  </div>
+                </div>
+
+                <div class="horiz-bar-row">
+                  <span class="horiz-bar-label">Front Sensor</span>
+                  <div class="horiz-bar-track">
+                    <div id="bar-front-used" class="horiz-seg-used" style="width: 50%;">--%</div>
+                    <div id="bar-front-free" class="horiz-seg-free" style="width: 50%;">--%</div>
+                  </div>
+                </div>
+
+                <div class="horiz-bar-row">
+                  <span class="horiz-bar-label">Normal Ratio</span>
+                  <div class="horiz-bar-track">
+                    <div id="bar-normal-used" class="horiz-seg-used" style="width: 50%;">--%</div>
+                    <div id="bar-normal-free" class="horiz-seg-free" style="width: 50%;">--%</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="horiz-bar-legend">
+                <span><i class="legend-sq" style="background: #0C2D20;"></i> Terisi / Aktif</span>
+                <span><i class="legend-sq" style="background: #27B873;"></i> Ruang Tersedia</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER COLUMN: Hero Banner + Main Dynamic Trash Bin Illustration -->
+          <div class="ref-col">
+            <!-- Top Dark Teal Hero Card (Matches "Annual Cumulative Sales" Card) -->
+            <div class="hero-summary-banner">
+              <div class="hero-banner-graphic" aria-hidden="true">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#35D879" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v4"/>
+                  <path d="M12 18v4"/>
+                  <path d="M4.93 4.93l2.83 2.83"/>
+                  <path d="M16.24 16.24l2.83 2.83"/>
+                  <path d="M2 12h4"/>
+                  <path d="M18 12h4"/>
+                  <circle cx="12" cy="12" r="4"/>
+                </svg>
+              </div>
+
+              <div class="hero-banner-metric">
+                <div class="metric-title">Trash Bin Status</div>
+                <div id="hero-status-text" class="metric-main">--</div>
+                <div id="hero-status-sub" class="metric-sub">Batas Penuh: &le; 6 cm</div>
+              </div>
+
+              <div class="hero-banner-metric">
+                <div class="metric-title">Last Telemetry</div>
+                <div id="hero-time-text" class="metric-main" style="font-size: 20px; color: #FFFFFF;">--:--:--</div>
+                <div id="hero-date-sub" class="metric-sub">Asia/Jakarta (WIB)</div>
+              </div>
+            </div>
+
+            <!-- Main Visualization Card (Matches Center "Project area distribution" Card) -->
+            <div id="bin-visual-card" class="panel-card bin-center-card state-unknown">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <span class="panel-marker"></span>
+                  <h3 class="panel-title">Smart Trash Bin Live Status</h3>
+                </div>
+                <span id="bin-realtime-badge" class="badge badge-neutral">Realtime Idle</span>
+              </div>
+
+              <div class="bin-stage">
+                <div class="bin-svg-wrapper">
+                  <!-- Custom Dynamic Smart Trash Bin SVG -->
+                  <svg id="smart-bin-svg" viewBox="0 0 240 275" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrasi Tong Sampah Digital">
+                    <defs>
+                      <clipPath id="bin-interior-clip">
+                        <path d="M62 84 H178 L168 238 C167.5 244 162.5 248 156.5 248 H83.5 C77.5 248 72.5 244 72 238 L62 84 Z"/>
+                      </clipPath>
+                      <linearGradient id="binBodyGrad" x1="56" y1="80" x2="184" y2="250" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#FFFFFF"/>
+                        <stop offset="100%" stop-color="#EAF0EC"/>
+                      </linearGradient>
+                    </defs>
+
+                    <ellipse cx="120" cy="260" rx="68" ry="8" fill="#0C2D20" fill-opacity="0.1"/>
+
+                    <!-- Lid Group -->
+                    <g class="bin-lid-group">
+                      <path d="M98 44 C98 37 103 33 110 33 H130 C137 33 142 37 142 44 V50 H98 V44 Z" fill="#0C2D20"/>
+                      <rect x="46" y="48" width="148" height="22" rx="11" fill="#0C2D20"/>
+                      <rect x="103" y="53" width="34" height="12" rx="6" fill="#1A4231"/>
+                      <circle cx="113" cy="59" r="3.5" fill="#35D879"/>
+                      <circle cx="127" cy="59" r="3.5" fill="#35D879"/>
+                    </g>
+
+                    <!-- Overflowing Trash Mound (Visible ONLY when status_penuh = true) -->
+                    <g class="trash-level-full">
+                      <path d="M64 85 C68 62, 92 56, 112 64 C126 52, 154 56, 168 72 C175 77, 177 82, 177 86 H64 Z" fill="#FCA5A5" stroke="#EF4444" stroke-width="2"/>
+                      <path d="M84 78 C92 66, 112 65, 124 75 C135 66, 152 69, 159 80" stroke="#DC2626" stroke-width="2" stroke-linecap="round"/>
+                      <circle cx="102" cy="70" r="4" fill="#EF4444" fill-opacity="0.45"/>
+                      <circle cx="138" cy="72" r="5" fill="#EF4444" fill-opacity="0.45"/>
+                    </g>
+
+                    <!-- Outer Bin Body -->
+                    <path d="M54 78 H186 L174 242 C173.2 250 166.5 256 158.5 256 H81.5 C73.5 256 66.8 250 66 242 L54 78 Z" fill="url(#binBodyGrad)" stroke="#0C2D20" stroke-width="3.5"/>
+
+                    <!-- Interior Cavity Window -->
+                    <path d="M62 84 H178 L168 238 C167.5 244 162.5 248 156.5 248 H83.5 C77.5 248 72.5 244 72 238 L62 84 Z" fill="#F4F7F5" stroke="#CBD5CE" stroke-width="1.5"/>
+
+                    <g clip-path="url(#bin-interior-clip)">
+                      <!-- STATE A: TIDAK PENUH -->
+                      <g class="trash-level-normal">
+                        <line x1="76" y1="115" x2="164" y2="115" stroke="#CBD5CE" stroke-width="1.5" stroke-dasharray="4 4"/>
+                        <line x1="78" y1="152" x2="162" y2="152" stroke="#CBD5CE" stroke-width="1.5" stroke-dasharray="4 4"/>
+                        <path d="M66 208 C82 198, 102 212, 122 202 C140 193, 158 205, 174 202 L170 250 H70 L66 208 Z" fill="#35D879" fill-opacity="0.35"/>
+                        <path d="M68 218 C88 212, 108 224, 130 214 C148 207, 160 218, 172 215 L169 250 H71 L68 218 Z" fill="#22C55E" fill-opacity="0.65"/>
+                        <rect x="88" y="218" width="22" height="14" rx="4" transform="rotate(-12 88 218)" fill="#16A34A"/>
+                        <circle cx="134" cy="224" r="9" fill="#15803D"/>
+                        <rect x="112" y="230" width="26" height="12" rx="4" transform="rotate(8 112 230)" fill="#35D879"/>
+                      </g>
+
+                      <!-- STATE B: PENUH -->
+                      <g class="trash-level-full">
+                        <path d="M60 92 C82 82, 106 96, 128 84 C148 76, 164 88, 180 86 L170 250 H70 L60 92 Z" fill="#EF4444" fill-opacity="0.28"/>
+                        <path d="M62 114 C86 102, 114 118, 138 106 C156 98, 168 110, 178 108 L170 250 H70 L62 114 Z" fill="#EF4444" fill-opacity="0.52"/>
+                        <path d="M64 148 C90 138, 116 154, 144 140 C158 134, 168 144, 176 142 L170 250 H70 L64 148 Z" fill="#DC2626" fill-opacity="0.78"/>
+                        <rect x="80" y="102" width="28" height="18" rx="5" transform="rotate(-14 80 102)" fill="#EF4444"/>
+                        <circle cx="138" cy="112" r="13" fill="#DC2626"/>
+                        <rect x="96" y="132" width="34" height="20" rx="5" transform="rotate(11 96 132)" fill="#B91C1C"/>
+                        <rect x="76" y="168" width="32" height="22" rx="5" transform="rotate(-8 76 168)" fill="#EF4444"/>
+                        <circle cx="136" cy="176" r="15" fill="#991B1B"/>
+                        <rect x="92" y="204" width="46" height="24" rx="6" fill="#DC2626"/>
+                      </g>
+                    </g>
+
+                    <rect class="bin-led-strip" x="86" y="74" width="68" height="6" rx="3" fill="#94A3B8"/>
+
+                    <line x1="172" y1="102" x2="180" y2="102" stroke="#0C2D20" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="170" y1="142" x2="178" y2="142" stroke="#0C2D20" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="167" y1="182" x2="175" y2="182" stroke="#0C2D20" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="164" y1="222" x2="172" y2="222" stroke="#0C2D20" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </div>
+
+                <div class="bin-status-details">
+                  <div class="bin-status-indicator">
+                    <span class="pulse-dot"></span>
+                    <span id="bin-indicator-text">MENUNGGU DATA</span>
+                  </div>
+
+                  <div id="bin-main-label" class="bin-main-label">BELUM TERHUBUNG</div>
+                  <p id="bin-main-desc" class="bin-main-desc">
+                    Hubungkan ke Supabase untuk memantau kondisi tempat sampah secara real-time.
+                  </p>
+
+                  <div class="bin-metrics-strip">
+                    <div class="bin-mini-metric">
+                      <span>Trash Distance</span>
+                      <strong id="bin-mini-trash">-- cm</strong>
+                    </div>
+                    <div class="bin-mini-metric">
+                      <span>Front Distance</span>
+                      <strong id="bin-mini-front">-- cm</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: 2x3 Colored Situation Tiles (Matches "Overall Business Situation") -->
+          <div class="ref-col">
+            <div class="panel-card" style="flex: 1;">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <span class="panel-marker"></span>
+                  <h3 class="panel-title">Overall Sensor Situation</h3>
+                </div>
+              </div>
+
+              <div class="situation-grid-2x3">
+                <!-- Tile 1: Trash Bin Status -->
+                <div id="tile-bin-status" class="sit-tile tile-emerald">
+                  <div class="sit-tile-watermark"><i data-lucide="trash-2"></i></div>
+                  <span class="sit-tile-label">Trash Bin Status</span>
+                  <strong id="kpi-status-value" class="sit-tile-value">--</strong>
+                  <span id="kpi-status-sub" class="sit-tile-sub">Menunggu data</span>
+                </div>
+
+                <!-- Tile 2: Trash Distance -->
+                <div class="sit-tile tile-teal">
+                  <div class="sit-tile-watermark"><i data-lucide="arrow-down-to-line"></i></div>
+                  <span class="sit-tile-label">Trash Distance</span>
+                  <strong id="kpi-trash-dist-value" class="sit-tile-value">-- cm</strong>
+                  <span class="sit-tile-sub">Batas penuh &le; 6 cm</span>
+                </div>
+
+                <!-- Tile 3: Front Sensor Distance -->
+                <div class="sit-tile tile-forest">
+                  <div class="sit-tile-watermark"><i data-lucide="scan-line"></i></div>
+                  <span class="sit-tile-label">Front Sensor</span>
+                  <strong id="kpi-front-dist-value" class="sit-tile-value">-- cm</strong>
+                  <span class="sit-tile-sub">Batas deteksi &le; 20 cm</span>
+                </div>
+
+                <!-- Tile 4: Last Data Received -->
+                <div class="sit-tile tile-cyan">
+                  <div class="sit-tile-watermark"><i data-lucide="activity"></i></div>
+                  <span class="sit-tile-label">Last Data Received</span>
+                  <strong id="kpi-last-time-value" class="sit-tile-value" style="font-size: 17px;">--:--:--</strong>
+                  <span id="kpi-last-date-sub" class="sit-tile-sub">Asia/Jakarta</span>
+                </div>
+
+                <!-- Tile 5: Front Detection State -->
+                <div class="sit-tile tile-amber">
+                  <div class="sit-tile-watermark"><i data-lucide="radar"></i></div>
+                  <span class="sit-tile-label">Front Detection</span>
+                  <strong id="kpi-front-state" class="sit-tile-value" style="font-size: 15px;">--</strong>
+                  <span class="sit-tile-sub">Sensor Ultrasonik Luar</span>
+                </div>
+
+                <!-- Tile 6: Total Telemetry Logs -->
+                <div class="sit-tile tile-coral">
+                  <div class="sit-tile-watermark"><i data-lucide="database"></i></div>
+                  <span class="sit-tile-label">Total Logs</span>
+                  <strong id="kpi-total-logs" class="sit-tile-value">0</strong>
+                  <span class="sit-tile-sub">Tabel smart_trash_bin</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- BOTTOM 2-COLUMN CHARTS ROW (Matches Reference Bottom 2 Area Trend Charts) -->
+        <div class="ref-bento-bottom">
+          <!-- Bottom Left Chart: Trash Distance Over Time -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title-wrap">
+                <span class="panel-marker"></span>
+                <h3 class="panel-title">Trash Distance Over Time (cm)</h3>
+              </div>
+              <div class="filter-pills">
+                <button class="filter-pill-btn" data-range="1h">1H</button>
+                <button class="filter-pill-btn" data-range="6h">6H</button>
+                <button class="filter-pill-btn active" data-range="24h">24H</button>
+                <button class="filter-pill-btn" data-range="7d">7D</button>
+                <button class="filter-pill-btn" data-range="all">All</button>
+              </div>
+            </div>
+            <div class="chart-canvas-box">
+              <canvas id="chart-trash-distance"></canvas>
+            </div>
+          </div>
+
+          <!-- Bottom Right Chart: Front Sensor Distance & Status History -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title-wrap">
+                <span class="panel-marker"></span>
+                <h3 class="panel-title">Front Sensor Distance Over Time (cm)</h3>
+              </div>
+              <div class="filter-pills">
+                <button class="filter-pill-btn" data-range="1h">1H</button>
+                <button class="filter-pill-btn" data-range="6h">6H</button>
+                <button class="filter-pill-btn active" data-range="24h">24H</button>
+                <button class="filter-pill-btn" data-range="7d">7D</button>
+                <button class="filter-pill-btn" data-range="all">All</button>
+              </div>
+            </div>
+            <div class="chart-canvas-box">
+              <canvas id="chart-front-distance"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 2: DATA HISTORY
+           ================================================================= -->
+      <section id="view-history" class="view-section">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="panel-marker"></span>
+              <h3 class="panel-title">Riwayat Pengukuran Sensor (Asia/Jakarta)</h3>
+            </div>
+            <span id="history-total-badge" class="badge badge-neutral">0 Data</span>
+          </div>
+
+          <div class="table-toolbar">
+            <div class="table-filters">
+              <select id="filter-history-status" class="form-control" aria-label="Filter Status">
+                <option value="all">Semua Status</option>
+                <option value="full">PENUH</option>
+                <option value="available">TIDAK PENUH</option>
+              </select>
+
+              <input type="date" id="filter-history-date" class="form-control" aria-label="Filter Tanggal">
+
+              <button id="btn-reset-history-filters" class="btn btn-outline">
+                <i data-lucide="rotate-ccw"></i>
+                <span>Reset Filter</span>
+              </button>
+            </div>
+
+            <div style="font-size: 12px; color: var(--text-secondary);">
+              Nilai 999 / null ditampilkan sebagai "Di luar jangkauan"
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp (WIB)</th>
+                  <th>Front Distance</th>
+                  <th>Trash Distance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="history-table-body">
+                <tr>
+                  <td colspan="4" class="table-empty-state">
+                    Belum ada data. Silakan hubungkan Supabase pada menu Settings.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <div id="pagination-info">Menampilkan 0 - 0 dari 0 data</div>
+            <div class="pagination-buttons">
+              <button id="btn-prev-page" class="btn btn-outline" disabled>
+                <i data-lucide="chevron-left"></i>
+                <span>Sebelumnya</span>
+              </button>
+              <span id="pagination-page-label" style="font-weight: 600; padding: 0 6px;">Hal 1 / 1</span>
+              <button id="btn-next-page" class="btn btn-outline" disabled>
+                <span>Berikutnya</span>
+                <i data-lucide="chevron-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 3: SETTINGS (SUPABASE CONFIGURATION)
+           ================================================================= -->
+      <section id="view-settings" class="view-section">
+        <div class="settings-layout">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title-wrap">
+                <span class="panel-marker"></span>
+                <h3 class="panel-title">Konfigurasi Koneksi Supabase</h3>
+              </div>
+            </div>
+
+            <form id="supabase-settings-form" autocomplete="off">
+              <div class="form-group">
+                <label for="input-supabase-url">Supabase Project URL</label>
+                <input
+                  type="url"
+                  id="input-supabase-url"
+                  class="form-control"
+                  placeholder="https://xyzcompany.supabase.co"
+                  required
+                >
+                <span class="helper-text">Salin dari Supabase Dashboard &rarr; Project Settings &rarr; API.</span>
+              </div>
+
+              <div class="form-group">
+                <label for="input-supabase-key">Supabase Publishable Key / Anon Key</label>
+                <div class="input-with-action">
+                  <input
+                    type="password"
+                    id="input-supabase-key"
+                    class="form-control"
+                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                    required
+                  >
+                  <button type="button" id="btn-toggle-key" class="input-toggle-btn" title="Tampilkan / Sembunyikan API Key">
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+                <span class="helper-text">Gunakan <strong>anon public</strong> atau <strong>publishable key</strong>. Jangan gunakan <code>service_role</code> key.</span>
+              </div>
+
+              <div class="settings-actions">
+                <button type="button" id="btn-test-connection" class="btn btn-outline">
+                  <i data-lucide="wifi"></i>
+                  <span>Test Connection</span>
+                </button>
+
+                <button type="submit" id="btn-save-config" class="btn btn-primary">
+                  <i data-lucide="save"></i>
+                  <span>Save Configuration</span>
+                </button>
+
+                <button type="button" id="btn-reset-config" class="btn btn-danger-outline">
+                  <i data-lucide="trash"></i>
+                  <span>Reset Configuration</span>
+                </button>
+              </div>
+
+              <div id="settings-feedback-box" class="alert-box" role="status"></div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
